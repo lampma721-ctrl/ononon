@@ -6,13 +6,13 @@
     <title>蚊子模擬器 3D - Mosquito Simulator 3D</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <style>
         body {
             margin: 0;
             overflow: hidden;
             font-family: 'Noto Sans TC', sans-serif;
-            background-color: #090d16;
+            background-color: #070b14;
             user-select: none;
             -webkit-user-select: none;
             touch-action: none;
@@ -22,29 +22,32 @@
             width: 100vw;
             height: 100vh;
         }
-        /* 自訂發光與動畫效果 */
-        .glow-red {
-            box-shadow: 0 0 15px rgba(239, 68, 68, 0.7);
-        }
-        .glow-amber {
-            box-shadow: 0 0 15px rgba(245, 158, 11, 0.7);
-        }
-        .glow-cyan {
-            box-shadow: 0 0 15px rgba(6, 182, 212, 0.6);
-        }
         @keyframes pulse-ring {
-            0% { transform: scale(0.95); opacity: 0.8; }
-            50% { transform: scale(1.05); opacity: 1; }
-            100% { transform: scale(0.95); opacity: 0.8; }
+            0% { transform: scale(0.96); opacity: 0.85; }
+            50% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(0.96); opacity: 0.85; }
         }
         .animate-pulse-fast {
-            animation: pulse-ring 0.6s infinite ease-in-out;
+            animation: pulse-ring 0.55s infinite ease-in-out;
         }
         .glass-panel {
-            background: rgba(15, 23, 42, 0.78);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(10, 16, 30, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.65);
         }
+        .glass-pill {
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .bar-glow-rose { box-shadow: 0 0 10px rgba(244, 63, 94, 0.55); }
+        .bar-glow-purple { box-shadow: 0 0 10px rgba(192, 132, 252, 0.55); }
+        .bar-glow-amber { box-shadow: 0 0 10px rgba(251, 191, 36, 0.55); }
+        .bar-glow-cyan { box-shadow: 0 0 8px rgba(34, 211, 238, 0.55); }
+
         /* 手機版虛擬搖桿 */
         #joystick-zone {
             position: absolute;
@@ -53,8 +56,8 @@
             width: 120px;
             height: 120px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.1);
-            border: 2px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.22);
             display: none;
         }
         #joystick-knob {
@@ -64,8 +67,8 @@
             width: 50px;
             height: 50px;
             border-radius: 50%;
-            background: rgba(56, 189, 248, 0.7);
-            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            background: rgba(56, 189, 248, 0.75);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
             pointer-events: none;
         }
         @media (pointer: coarse) {
@@ -75,108 +78,135 @@
         }
     </style>
 </head>
-<body class="text-white">
+<body class="text-white antialiased">
 
     <!-- 3D 渲染畫布容器 -->
     <div id="game-container" class="relative w-full h-full"></div>
 
     <!-- 危險警告紅框遮罩 -->
     <div id="danger-vignette" class="pointer-events-none fixed inset-0 transition-opacity duration-200 opacity-0"
-         style="background: radial-gradient(circle, transparent 55%, rgba(220, 38, 38, 0.65) 100%);"></div>
+         style="background: radial-gradient(circle, transparent 52%, rgba(220, 38, 38, 0.72) 100%);"></div>
 
     <!-- 遊戲中 HUD 介面 -->
-    <div id="hud" class="hidden pointer-events-none fixed inset-0 p-4 sm:p-6 flex flex-col justify-between">
+    <div id="hud" class="hidden pointer-events-none fixed inset-0 p-3.5 sm:p-5 flex flex-col justify-between z-10">
+        
         <!-- 頂部狀態列 -->
-        <div class="flex flex-wrap justify-between items-start gap-4">
-            <!-- 左上：吸血進度 & 警覺值 -->
-            <div class="glass-panel rounded-2xl p-4 w-full sm:w-80 space-y-3 shadow-xl">
-                <!-- 吸滿度 -->
+        <div class="flex flex-wrap justify-between items-start gap-3">
+            
+            <!-- 左上：精簡戰術狀態面板 -->
+            <div class="glass-panel rounded-2xl p-3.5 w-full sm:w-72 space-y-2.5">
+                <!-- 任務 1：吸滿度 -->
                 <div>
-                    <div class="flex justify-between text-sm font-bold mb-1">
-                        <span class="flex items-center gap-1.5 text-rose-400">
-                            🩸 吸滿度 (目標 100%)
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span class="flex items-center gap-1.5 text-rose-300">
+                            <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+                            🩸 吸滿鮮血
                         </span>
-                        <span id="blood-text" class="text-rose-300">0%</span>
+                        <span id="blood-text" class="font-mono text-rose-300">0%</span>
                     </div>
-                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                        <div id="blood-bar" class="h-full bg-gradient-to-r from-red-700 to-rose-500 transition-all duration-100 rounded-full" style="width: 0%"></div>
+                    <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden p-[1px] border border-white/10">
+                        <div id="blood-bar" class="h-full bg-gradient-to-r from-rose-700 via-rose-500 to-pink-400 bar-glow-rose transition-all duration-100 rounded-full" style="width: 0%"></div>
                     </div>
                 </div>
 
-                <!-- 耳邊干擾進度 (新增任務) -->
+                <!-- 任務 2：耳邊嗡嗡干擾 -->
                 <div>
-                    <div class="flex justify-between text-sm font-bold mb-1">
-                        <span class="flex items-center gap-1.5 text-purple-400">
-                            👂 耳邊嗡嗡干擾 (累計 5 秒)
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span id="ear-label" class="flex items-center gap-1.5 text-purple-300">
+                            <span class="w-2 h-2 rounded-full bg-purple-400 inline-block"></span>
+                            👂 耳邊嗡嗡干擾
                         </span>
-                        <span id="ear-text" class="text-purple-300">0.0 / 5.0 秒</span>
+                        <span id="ear-text" class="font-mono text-purple-300">0.0s / 5.0s</span>
                     </div>
-                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                        <div id="ear-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-400 transition-all duration-100 rounded-full" style="width: 0%"></div>
+                    <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden p-[1px] border border-white/10">
+                        <div id="ear-bar" class="h-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-purple-300 bar-glow-purple transition-all duration-100 rounded-full" style="width: 0%"></div>
                     </div>
                 </div>
 
-                <!-- 人類警覺值 -->
+                <!-- 危險指標：人類警覺值 -->
                 <div>
-                    <div class="flex justify-between text-sm font-bold mb-1">
-                        <span class="flex items-center gap-1.5 text-amber-400">
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span class="flex items-center gap-1.5 text-amber-300">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
                             💢 人類警覺值
                         </span>
-                        <span id="alert-text" class="text-amber-300">0%</span>
+                        <span id="alert-text" class="font-mono text-amber-300">0%</span>
                     </div>
-                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                        <div id="alert-bar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-600 transition-all duration-100 rounded-full" style="width: 0%"></div>
+                    <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden p-[1px] border border-white/10">
+                        <div id="alert-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-red-500 bar-glow-amber transition-all duration-100 rounded-full" style="width: 0%"></div>
                     </div>
                 </div>
 
-                <!-- 體力 / 衝刺值 -->
-                <div>
-                    <div class="flex justify-between text-xs font-bold mb-1">
-                        <span class="text-cyan-300">⚡ 振翅耐力</span>
-                        <span id="stamina-text" class="text-cyan-200">100%</span>
+                <!-- 底部小條：振翅耐力 -->
+                <div class="pt-0.5">
+                    <div class="flex justify-between items-center text-[11px] font-semibold mb-1 text-cyan-300/90">
+                        <span>⚡ 振翅衝刺耐力</span>
+                        <span id="stamina-text" class="font-mono">100%</span>
                     </div>
-                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="stamina-bar" class="h-full bg-cyan-400 transition-all duration-75 rounded-full" style="width: 100%"></div>
+                    <div class="w-full h-1.5 bg-slate-900/90 rounded-full overflow-hidden">
+                        <div id="stamina-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 bar-glow-cyan transition-all duration-75 rounded-full" style="width: 100%"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- 右上：任務提示與視角切換 -->
-            <div class="flex flex-col items-end gap-2 pointer-events-auto">
-                <div class="glass-panel rounded-xl px-4 py-2.5 text-right shadow-lg">
-                    <div id="mission-status" class="text-sm sm:text-base font-bold text-amber-300">
-                        🎯 任務：吸滿 100% 血 + 耳邊干擾 5 秒
+            <!-- 右上：積分計時器與快捷控制按鈕 -->
+            <div class="flex flex-col items-end gap-2 pointer-events-auto ml-auto">
+                <div class="glass-panel rounded-2xl px-4 py-3 text-right space-y-1.5">
+                    <div class="flex items-center justify-end gap-3">
+                        <div class="text-left sm:text-right">
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">目前預估積分</div>
+                            <div id="live-score-display" class="text-lg sm:text-xl font-black text-amber-300 font-mono leading-none">0</div>
+                        </div>
+                        <div class="h-7 w-[1px] bg-white/10"></div>
+                        <div>
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">限時加分倒數</div>
+                            <div id="time-bonus-display" class="text-sm sm:text-base font-black text-emerald-400 font-mono leading-none">60.0s</div>
+                        </div>
                     </div>
-                    <div id="timer-display" class="text-xs text-slate-400 mt-0.5">經過時間: 00:00</div>
+                    <div class="flex items-center justify-between gap-3 pt-1 border-t border-white/10 text-[11px] text-slate-400">
+                        <span id="mission-status" class="text-slate-300 font-medium">耳 2.4x・頸 1.6x・肢 1.0x</span>
+                        <span id="timer-display" class="font-mono">00:00</span>
+                    </div>
                 </div>
 
-                <div class="flex gap-2">
-                    <button id="btn-camera" class="glass-panel hover:bg-slate-700/80 active:scale-95 transition px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-600 flex items-center gap-1">
-                        👁️ 視角：<span id="camera-mode-text">第三人稱</span> (V)
+                <!-- 控制膠囊按鈕 -->
+                <div class="flex gap-1.5">
+                    <button id="btn-camera" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition px-3 py-1.5 rounded-full text-xs font-bold text-slate-200 flex items-center gap-1.5 shadow-md">
+                        <span>👁️</span>
+                        <span id="camera-mode-text">第三人稱</span>
+                        <kbd class="text-[10px] bg-white/10 px-1.5 py-0.2 rounded text-slate-300">V</kbd>
                     </button>
-                    <button id="btn-mute" class="glass-panel hover:bg-slate-700/80 active:scale-95 transition px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-600">
+                    <button id="btn-mute" class="glass-pill hover:bg-slate-800/90 active:scale-95 transition px-3 py-1.5 rounded-full text-xs font-bold text-slate-200 shadow-md">
                         🔊 音效開
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- 中央動態提示（降落 / 吸血 / 危險） -->
-        <div id="center-prompt" class="self-center text-center transition-all duration-150 transform scale-95 opacity-0">
-            <div id="prompt-badge" class="glass-panel px-6 py-3 rounded-2xl border-2 border-cyan-400 shadow-2xl">
-                <div id="prompt-title" class="text-lg sm:text-xl font-black text-cyan-300">靠近皮膚可降落</div>
-                <div id="prompt-sub" class="text-xs sm:text-sm text-slate-200 mt-0.5">按住 [空白鍵] 或 [滑鼠左鍵] 開始吸血！</div>
+        <!-- 中央動態提示膠囊（位於螢幕中上方，不遮擋蚊子視野） -->
+        <div class="flex flex-col items-center justify-center my-auto pointer-events-none">
+            <div id="center-prompt" class="transition-all duration-150 transform -translate-y-16 scale-95 opacity-0">
+                <div id="prompt-badge" class="glass-panel px-5 py-2.5 rounded-full border border-cyan-400/70 shadow-2xl flex items-center gap-3">
+                    <div id="prompt-title" class="text-sm sm:text-base font-black text-cyan-300 whitespace-nowrap">靠近皮膚可降落</div>
+                    <div class="h-4 w-[1px] bg-white/20 hidden sm:block"></div>
+                    <div id="prompt-sub" class="text-xs text-slate-200 hidden sm:block">按住空白鍵或左鍵吸血</div>
+                </div>
+            </div>
+
+            <!-- 畫面正中央微型戰術準心 -->
+            <div id="center-reticle" class="w-4 h-4 rounded-full border border-white/35 flex items-center justify-center transition-all duration-150">
+                <div id="reticle-dot" class="w-1 h-1 rounded-full bg-white/75 transition-colors duration-150"></div>
             </div>
         </div>
 
-        <!-- 底部操作說明列（桌機版） -->
+        <!-- 底部極簡操作快捷鍵列（桌機版） -->
         <div class="hidden sm:flex justify-center">
-            <div class="glass-panel px-5 py-2 rounded-full text-xs text-slate-300 flex gap-5 items-center shadow-lg">
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">W A S D</kbd> 飛行移動</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">空白鍵 / E</kbd> 上升 / 降落吸血</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">C / Ctrl</kbd> 下降</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">Shift</kbd> 疾速衝刺 (嗡嗡聲變大)</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-bold">滑鼠移動</kbd> 自動轉向與俯仰視角</span>
+            <div class="glass-pill px-4 py-1.5 rounded-full text-[11px] text-slate-300 flex gap-4 items-center shadow-lg">
+                <span class="flex items-center gap-1"><kbd class="bg-white/15 px-1.5 py-0.5 rounded text-white font-mono font-bold">WASD</kbd> 飛行/起飛</span>
+                <span class="flex items-center gap-1"><kbd class="bg-white/15 px-1.5 py-0.5 rounded text-white font-mono font-bold">Space / 左鍵</kbd> 上升/吸血</span>
+                <span class="flex items-center gap-1"><kbd class="bg-white/15 px-1.5 py-0.5 rounded text-white font-mono font-bold">C / Ctrl</kbd> 下降</span>
+                <span class="flex items-center gap-1"><kbd class="bg-white/15 px-1.5 py-0.5 rounded text-white font-mono font-bold">Shift</kbd> 衝刺</span>
+                <span class="flex items-center gap-1"><kbd class="bg-white/15 px-1.5 py-0.5 rounded text-white font-mono font-bold">滑鼠</kbd> 轉向 (點擊鎖定游標)</span>
             </div>
         </div>
     </div>
@@ -186,67 +216,85 @@
         <div id="joystick-knob"></div>
     </div>
     <div id="mobile-actions" class="hidden fixed bottom-6 right-6 flex-col gap-3 z-20">
-        <button id="btn-mobile-up" class="w-16 h-16 rounded-full glass-panel border-2 border-cyan-400/60 flex items-center justify-center font-bold text-sm active:bg-cyan-500/40">
+        <button id="btn-mobile-up" class="w-14 h-14 rounded-full glass-panel border border-cyan-400/60 flex items-center justify-center font-bold text-xs active:bg-cyan-500/40">
             上升
         </button>
-        <div class="flex gap-3">
-            <button id="btn-mobile-down" class="w-16 h-16 rounded-full glass-panel border-2 border-slate-400/60 flex items-center justify-center font-bold text-sm active:bg-slate-500/40">
+        <div class="flex gap-2.5">
+            <button id="btn-mobile-down" class="w-14 h-14 rounded-full glass-panel border border-slate-400/60 flex items-center justify-center font-bold text-xs active:bg-slate-500/40">
                 下降
             </button>
-            <button id="btn-mobile-suck" class="w-16 h-16 rounded-full bg-rose-600/80 border-2 border-rose-300 flex items-center justify-center font-black text-sm shadow-lg active:scale-95">
+            <button id="btn-mobile-suck" class="w-16 h-16 rounded-full bg-rose-600/85 border-2 border-rose-300 flex items-center justify-center font-black text-xs shadow-lg active:scale-95">
                 吸血/衝刺
             </button>
         </div>
     </div>
 
     <!-- 開始畫面 -->
-    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-        <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center shadow-2xl border border-slate-700/80 space-y-6">
-            <div class="inline-block px-4 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold tracking-wider">
-                3D 潛行生存模擬
-            </div>
-            <div>
-                <h1 class="text-3xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-cyan-300 via-white to-rose-400 bg-clip-text text-transparent">
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 sm:p-8 text-center border border-white/15 space-y-6">
+            <div class="space-y-2">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-bold tracking-wider">
+                    <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+                    3D 暗夜潛行生存模擬
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-cyan-300 via-white to-rose-400 bg-clip-text text-transparent">
                     蚊子模擬器 3D
                 </h1>
-                <p class="text-slate-400 text-sm sm:text-base mt-2">
-                    夜深人靜，臥室裡的人類已經熟睡……<br>潛入房間吸滿 <span class="text-rose-400 font-bold">100% 鮮血</span> 並在<span class="text-purple-400 font-bold">耳邊嗡嗡滿 5 秒</span>！
+                <p class="text-slate-300 text-xs sm:text-sm max-w-lg mx-auto leading-relaxed">
+                    潛入臥室完成雙重挑戰：吸滿 <span class="text-rose-400 font-bold">100% 鮮血</span> 並在人類耳邊累計嗡嗡飛行 <span class="text-purple-300 font-bold">5 秒鐘</span>，趕在 60 秒內逃脫奪取最高積分！
                 </p>
             </div>
 
-            <!-- 遊戲規則卡片 -->
+            <!-- 三大核心玩法卡片 -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-xs">
-                <div class="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800">
-                    <div class="text-purple-400 font-bold text-sm mb-1">👂 耳邊騷擾 (5秒)</div>
-                    <p class="text-slate-400 leading-relaxed">飛入頭部兩側的紫色光圈盤旋累計 5 秒，注意警覺值會暴增！</p>
+                <div class="bg-slate-900/75 p-4 rounded-2xl border border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-amber-300 font-black text-sm">🩸 階梯吸血積分</span>
+                        <span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">最高 2.4x</span>
+                    </div>
+                    <p class="text-slate-400 leading-relaxed">
+                        金色雙耳 (<span class="text-amber-300 font-bold">2.4x</span>) &gt; 紅色頸部 (<span class="text-rose-300 font-bold">1.6x</span>) &gt; 藍色四肢 (<span class="text-cyan-300 font-bold">1.0x</span>)。高風險部位報酬更豐厚！
+                    </p>
                 </div>
-                <div class="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800">
-                    <div class="text-rose-400 font-bold text-sm mb-1">🩸 精準吸血</div>
-                    <p class="text-slate-400 leading-relaxed">慢速靠近手臂、小腿或脖子上的發光圈降落，按住空白鍵吸血。</p>
+
+                <div class="bg-slate-900/75 p-4 rounded-2xl border border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-purple-300 font-black text-sm">👂 耳邊騷擾 5 秒</span>
+                        <span class="text-[10px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full font-bold">高警戒</span>
+                    </div>
+                    <p class="text-slate-400 leading-relaxed">
+                        飛入頭部紫色光圈累計 5 秒干擾。靠近耳朵時人類警覺值會急劇飆升，隨時準備躲巴掌！
+                    </p>
                 </div>
-                <div class="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800">
-                    <div class="text-amber-400 font-bold text-sm mb-1">👋 閃避巴掌</div>
-                    <p class="text-slate-400 leading-relaxed">警覺值達 100% 時巨掌會無情拍下！快飛走並躲開吊扇與電蚊拍。</p>
+
+                <div class="bg-slate-900/75 p-4 rounded-2xl border border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-emerald-300 font-black text-sm">🛡️ 家具人體掩護</span>
+                        <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">反偵測</span>
+                    </div>
+                    <p class="text-slate-400 leading-relaxed">
+                        躲進衣櫃、書桌底、盆栽或貼近人體皮膚時，巡邏電蚊拍的偵測光錐將完全無法鎖定你。
+                    </p>
                 </div>
             </div>
 
             <!-- 難度選擇 -->
-            <div class="space-y-2">
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">選擇睡眠深度（難度）</label>
+            <div class="space-y-2.5">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">選擇睡眠深度（難度）</div>
                 <div class="grid grid-cols-3 gap-2.5" id="difficulty-selector">
-                    <button data-diff="easy" class="diff-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-700 text-xs sm:text-sm font-bold transition">
-                        😴 熟睡如豬<br><span class="text-[10px] text-emerald-400 font-normal">警覺慢・吸血快</span>
+                    <button data-diff="easy" class="diff-btn py-3 px-3 rounded-2xl border border-white/10 bg-slate-900/70 hover:bg-slate-800/90 text-xs sm:text-sm font-bold transition">
+                        😴 熟睡如豬<br><span class="text-[11px] text-emerald-400 font-normal">警覺慢・吸血快</span>
                     </button>
-                    <button data-diff="normal" class="diff-btn py-2.5 px-3 rounded-xl border-2 border-cyan-400 bg-cyan-950/50 text-xs sm:text-sm font-bold transition shadow-lg">
-                        🛏️ 正常睡眠<br><span class="text-[10px] text-cyan-300 font-normal">標準挑戰</span>
+                    <button data-diff="normal" class="diff-btn py-3 px-3 rounded-2xl border-2 border-cyan-400 bg-cyan-950/60 text-xs sm:text-sm font-bold transition shadow-lg shadow-cyan-950/50">
+                        🛏️ 正常睡眠<br><span class="text-[11px] text-cyan-300 font-normal">標準挑戰</span>
                     </button>
-                    <button data-diff="hard" class="diff-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-700 text-xs sm:text-sm font-bold transition">
-                        ⚡ 淺眠易怒<br><span class="text-[10px] text-rose-400 font-normal">巴掌極快・電蚊拍多</span>
+                    <button data-diff="hard" class="diff-btn py-3 px-3 rounded-2xl border border-white/10 bg-slate-900/70 hover:bg-slate-800/90 text-xs sm:text-sm font-bold transition">
+                        ⚡ 淺眠易怒<br><span class="text-[11px] text-rose-400 font-normal">巴掌極快・電拍猛</span>
                     </button>
                 </div>
             </div>
 
-            <button id="btn-start" class="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 active:scale-[0.98] transition font-black text-lg sm:text-xl shadow-xl shadow-rose-900/40 tracking-wide">
+            <button id="btn-start" class="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 hover:from-rose-500 hover:to-amber-400 active:scale-[0.98] transition font-black text-lg sm:text-xl shadow-xl shadow-rose-950/60 tracking-wide">
                 🦟 振翅出擊！
             </button>
         </div>
@@ -254,37 +302,42 @@
 
     <!-- 結算畫面（勝利 / 失敗） -->
     <div id="end-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-        <div class="glass-panel max-w-md w-full rounded-3xl p-8 text-center shadow-2xl border border-slate-700 space-y-6">
-            <div id="end-icon" class="text-6xl">🩸</div>
+        <div class="glass-panel max-w-md w-full rounded-3xl p-7 sm:p-8 text-center border border-white/15 space-y-5">
+            <div id="end-icon" class="text-6xl drop-shadow-lg">🩸</div>
             <div>
-                <h2 id="end-title" class="text-3xl font-black text-white">吸滿血液成功逃脫！</h2>
-                <p id="end-desc" class="text-slate-300 text-sm mt-2">你帶著飽滿的肚子消失在夜色中，留下人類癢到睡不著。</p>
+                <h2 id="end-title" class="text-2xl sm:text-3xl font-black text-white">雙重任務完美達成！</h2>
+                <p id="end-desc" class="text-slate-300 text-xs sm:text-sm mt-2 leading-relaxed">你不但吸飽了鮮血，還成功在耳邊嗡嗡干擾滿 5 秒並全身而退！</p>
             </div>
 
-            <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 space-y-2 text-sm">
-                <div class="flex justify-between">
+            <!-- 成績統計卡片 -->
+            <div class="bg-slate-900/85 rounded-2xl p-4 border border-white/10 space-y-2.5 text-xs sm:text-sm">
+                <div class="flex justify-between items-center">
                     <span class="text-slate-400">最終吸滿度</span>
-                    <span id="stat-blood" class="font-bold text-rose-400">100%</span>
+                    <span id="stat-blood" class="font-bold font-mono text-rose-400">100%</span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex justify-between items-center">
                     <span class="text-slate-400">耳邊干擾累計</span>
-                    <span id="stat-ear" class="font-bold text-purple-400">5.0 / 5.0 秒</span>
+                    <span id="stat-ear" class="font-bold font-mono text-purple-400">5.0s / 5.0s</span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex justify-between items-center">
                     <span class="text-slate-400">任務耗時</span>
-                    <span id="stat-time" class="font-bold text-cyan-300">00:32</span>
+                    <span id="stat-time" class="font-bold font-mono text-cyan-300">00:32</span>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-400">驚險閃避巴掌次數</span>
-                    <span id="stat-dodges" class="font-bold text-amber-400">2 次</span>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400">驚險閃避巴掌</span>
+                    <span id="stat-dodges" class="font-bold font-mono text-amber-400">2 次</span>
                 </div>
-                <div class="flex justify-between border-t border-slate-800 pt-2 mt-2">
+                <div class="flex justify-between items-center pt-2 border-t border-white/10">
+                    <span class="text-slate-300 font-bold">最終總積分</span>
+                    <span id="stat-score" class="font-black font-mono text-amber-300 text-lg">3,450 分</span>
+                </div>
+                <div class="flex justify-between items-center bg-white/5 px-3 py-2 rounded-xl">
                     <span class="text-slate-400">蚊子界評價</span>
                     <span id="stat-rank" class="font-black text-emerald-400">S 級暗夜吸血鬼</span>
                 </div>
             </div>
 
-            <button id="btn-restart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-95 transition font-black text-lg shadow-lg">
+            <button id="btn-restart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-95 transition font-black text-base sm:text-lg shadow-lg shadow-cyan-950/50">
                 🔄 再飛一局
             </button>
         </div>
@@ -293,7 +346,7 @@
     <script>
         /**
          * ==========================================
-         * 1. Web Audio API 音效合成系統 (無外部音檔依賴)
+         * 1. Web Audio API 音效合成系統 (含忽大忽小波動)
          * ==========================================
          */
         class MosquitoAudio {
@@ -321,7 +374,6 @@
                 this.init();
                 this.isBuzzing = true;
 
-                // 雙振盪器模擬蚊子高頻翅膀共振
                 this.buzzOsc1 = this.ctx.createOscillator();
                 this.buzzOsc2 = this.ctx.createOscillator();
                 const filter = this.ctx.createBiquadFilter();
@@ -347,19 +399,21 @@
                 this.buzzOsc2.start();
             }
 
-            updateBuzz(speedRatio, isLanded, isSprinting) {
+            updateBuzz(speedRatio, isLanded, isSprinting, timeSec = 0) {
                 if (!this.isBuzzing || !this.buzzOsc1 || this.muted) return;
                 const now = this.ctx.currentTime;
                 if (isLanded) {
-                    // 降落時翅膀停止振動，音量歸零
                     this.buzzGain.gain.setTargetAtTime(0.0001, now, 0.05);
                 } else {
-                    // 依據速度與衝刺調整音高與音量
-                    const baseFreq = isSprinting ? 740 : (480 + speedRatio * 180);
-                    const targetVol = isSprinting ? 0.075 : (0.018 + speedRatio * 0.03);
-                    this.buzzOsc1.frequency.setTargetAtTime(baseFreq, now, 0.08);
-                    this.buzzOsc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.08);
-                    this.buzzGain.gain.setTargetAtTime(targetVol, now, 0.08);
+                    const wave = 0.55 + 0.45 * Math.sin(timeSec * 4.8 + Math.sin(timeSec * 1.9) * 1.6);
+                    const pitchWobble = Math.sin(timeSec * 6.2) * 28;
+                    const baseFreq = (isSprinting ? 740 : (480 + speedRatio * 180)) + pitchWobble;
+                    const baseVol = isSprinting ? 0.085 : (0.018 + speedRatio * 0.036);
+                    const targetVol = Math.max(0.003, baseVol * wave);
+
+                    this.buzzOsc1.frequency.setTargetAtTime(baseFreq, now, 0.06);
+                    this.buzzOsc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.06);
+                    this.buzzGain.gain.setTargetAtTime(targetVol, now, 0.06);
                 }
             }
 
@@ -375,7 +429,6 @@
                 this.isBuzzing = false;
             }
 
-            // 吸血音效（低頻脈衝）
             playSuckTick(progress) {
                 if (this.muted) return;
                 this.init();
@@ -395,13 +448,11 @@
                 osc.stop(now + 0.1);
             }
 
-            // 巨掌拍擊音效
             playSlap() {
                 if (this.muted) return;
                 this.init();
                 const now = this.ctx.currentTime;
 
-                // 白噪音爆破 + 低頻重擊
                 const bufferSize = this.ctx.sampleRate * 0.25;
                 const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
                 const data = buffer.getChannelData(0);
@@ -425,7 +476,6 @@
                 gain.connect(this.ctx.destination);
                 noise.start(now);
 
-                // 低音重擊
                 const sub = this.ctx.createOscillator();
                 const subGain = this.ctx.createGain();
                 sub.type = 'triangle';
@@ -439,7 +489,6 @@
                 sub.stop(now + 0.22);
             }
 
-            // 電蚊拍電擊聲
             playZap() {
                 if (this.muted) return;
                 this.init();
@@ -459,7 +508,6 @@
                 osc.stop(now + 0.32);
             }
 
-            // 勝利號角
             playWin() {
                 if (this.muted) return;
                 this.init();
@@ -488,41 +536,47 @@
         const audio = new MosquitoAudio();
         let scene, camera, renderer, clock;
         let mosquitoGroup, leftWing, rightWing, abdomenMesh;
-        let humanGroup, humanHead, humanChest, slapHandGroup;
-        let ceilingFanGroup, zapperGroup, dustParticles;
-        let earAuraGroup; // 耳朵旁干擾任務光圈指示器
-        let targetZones = []; // 可吸血部位陣列
+        let humanGroup, humanHead, humanChest, slapHandGroup, earBuzzRingMesh;
+        let ceilingFanGroup, zapperGroup, zapperConeMesh, zapperConeMat, zapperLight, dustParticles;
+        let targetZones = [];
+        let coverZones = [];
 
         const DIFFICULTY_CONFIG = {
-            easy:   { alertMult: 0.65, suckSpeed: 20, slapDelay: 1.35, zapperSpeed: 1.0 },
-            normal: { alertMult: 1.0,  suckSpeed: 15, slapDelay: 0.95, zapperSpeed: 1.6 },
-            hard:   { alertMult: 1.45, suckSpeed: 12, slapDelay: 0.65, zapperSpeed: 2.3 }
+            easy:   { alertMult: 0.65, suckSpeed: 20, slapDelay: 1.35, zapperSpeed: 1.0, zapChaseSpeed: 2.3 },
+            normal: { alertMult: 1.0,  suckSpeed: 15, slapDelay: 0.95, zapperSpeed: 1.6, zapChaseSpeed: 3.1 },
+            hard:   { alertMult: 1.45, suckSpeed: 12, slapDelay: 0.65, zapperSpeed: 2.3, zapChaseSpeed: 3.9 }
         };
 
+        const EAR_MISSION_TARGET = 5.0;
+        const TIME_LIMIT_TARGET = 60.0;
+
         let gameState = {
-            status: 'menu', // 'menu', 'playing', 'won', 'lost'
+            status: 'menu',
             difficulty: 'normal',
-            blood: 0,           // 0 ~ 100
-            earBuzzTime: 0,     // 累計在耳朵旁飛行的秒數 (目標 5 秒)
-            isNearEar: false,   // 目前是否正在耳朵旁干擾區內
-            alert: 0,           // 0 ~ 100
-            stamina: 100,       // 0 ~ 100
+            blood: 0,
+            bloodScorePts: 0,
+            earBuzzTime: 0,
+            isNearEar: false,
+            isHidden: false,
+            hiddenSpotName: '',
+            alert: 0,
+            stamina: 100,
             elapsedTime: 0,
             dodges: 0,
-            cameraMode: 'third', // 'third' or 'first'
+            cameraMode: 'third',
             isLanded: false,
             landedZone: null,
             nearbyZone: null,
-            takeoffCooldown: 0, // 起飛後的冷卻保護時間，避免剛起飛又瞬間被吸回地面
+            takeoffCooldown: 0,
             suckTickTimer: 0,
-            // 拍巴掌事件狀態
-            slapState: 'idle',  // 'idle', 'warning', 'slapping', 'recover'
+            slapState: 'idle',
             slapTimer: 0,
             slapTargetPos: new THREE.Vector3(),
-            slapStartPos: new THREE.Vector3()
+            slapStartPos: new THREE.Vector3(),
+            zapperChasing: false,
+            zapperLostTimer: 0
         };
 
-        // 蚊子物理狀態
         const player = {
             pos: new THREE.Vector3(-4.5, 3.2, 4.5),
             vel: new THREE.Vector3(),
@@ -532,10 +586,27 @@
             speed: 0
         };
 
-        // 輸入控制狀態
         const keys = {};
         const touchInput = { moveX: 0, moveY: 0, up: false, down: false, action: false };
-        const mouseState = { normX: 0, normY: 0, lastX: null };
+        const mouseState = { lastX: null, lastY: null };
+
+        function requestPointerLockSafe() {
+            const canvas = renderer && renderer.domElement;
+            if (canvas && canvas.requestPointerLock && !document.pointerLockElement) {
+                try {
+                    const promise = canvas.requestPointerLock();
+                    if (promise && promise.catch) promise.catch(() => {});
+                } catch (e) {}
+            }
+        }
+
+        function exitPointerLockSafe() {
+            if (document.pointerLockElement && document.exitPointerLock) {
+                try {
+                    document.exitPointerLock();
+                } catch (e) {}
+            }
+        }
 
         /**
          * ==========================================
@@ -569,11 +640,9 @@
         }
 
         function setupLighting() {
-            // 環境月光微光
             const ambientLight = new THREE.AmbientLight(0x283556, 0.85);
             scene.add(ambientLight);
 
-            // 窗外清冷月光 (主方向光)
             const moonLight = new THREE.DirectionalLight(0x7dd3fc, 0.9);
             moonLight.position.set(-8, 9, -6);
             moonLight.castShadow = true;
@@ -588,7 +657,6 @@
             moonLight.shadow.camera.bottom = -d;
             scene.add(moonLight);
 
-            // 床頭櫃溫暖小夜燈
             const lampLight = new THREE.PointLight(0xffb74d, 1.4, 11);
             lampLight.position.set(3.2, 2.3, -3.4);
             lampLight.castShadow = true;
@@ -597,22 +665,20 @@
 
         function buildBedroom() {
             const roomGroup = new THREE.Group();
+            coverZones = [];
 
-            // 地板 (木紋質感色)
             const floorMat = new THREE.MeshStandardMaterial({ color: 0x3b281e, roughness: 0.8 });
             const floor = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 14), floorMat);
             floor.position.y = -0.1;
             floor.receiveShadow = true;
             roomGroup.add(floor);
 
-            // 地毯
             const rugMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.9 });
             const rug = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.04, 4.5), rugMat);
             rug.position.set(0, 0.02, 1.2);
             rug.receiveShadow = true;
             roomGroup.add(rug);
 
-            // 牆壁與天花板
             const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
             const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 7, 0.3), wallMat);
             backWall.position.set(0, 3.5, -6.5);
@@ -637,7 +703,6 @@
             ceiling.position.set(0, 7.0, 0);
             roomGroup.add(ceiling);
 
-            // 左牆月光窗戶
             const windowFrame = new THREE.Mesh(
                 new THREE.BoxGeometry(0.35, 3.2, 3.8),
                 new THREE.MeshBasicMaterial({ color: 0xbae6fd })
@@ -645,7 +710,6 @@
             windowFrame.position.set(-6.35, 3.6, -1.5);
             roomGroup.add(windowFrame);
 
-            // 雙人床架與床墊
             const bedFrame = new THREE.Mesh(
                 new THREE.BoxGeometry(4.2, 0.6, 5.6),
                 new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.7 })
@@ -655,7 +719,6 @@
             bedFrame.receiveShadow = true;
             roomGroup.add(bedFrame);
 
-            // 床頭板
             const headboard = new THREE.Mesh(
                 new THREE.BoxGeometry(4.4, 2.0, 0.25),
                 new THREE.MeshStandardMaterial({ color: 0x3b2416 })
@@ -664,7 +727,6 @@
             headboard.castShadow = true;
             roomGroup.add(headboard);
 
-            // 白色床墊
             const mattress = new THREE.Mesh(
                 new THREE.BoxGeometry(3.9, 0.45, 5.3),
                 new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
@@ -673,7 +735,6 @@
             mattress.receiveShadow = true;
             roomGroup.add(mattress);
 
-            // 枕頭
             const pillow = new THREE.Mesh(
                 new THREE.BoxGeometry(1.6, 0.25, 0.85),
                 new THREE.MeshStandardMaterial({ color: 0xf8fafc })
@@ -682,7 +743,6 @@
             pillow.receiveShadow = true;
             roomGroup.add(pillow);
 
-            // 床頭櫃與檯燈
             const nightstand = new THREE.Mesh(
                 new THREE.BoxGeometry(1.1, 1.1, 1.1),
                 new THREE.MeshStandardMaterial({ color: 0x4a3222 })
@@ -705,14 +765,114 @@
             lampShade.position.set(3.1, 1.72, -4.6);
             roomGroup.add(lampShade);
 
-            // 書桌與書櫃裝飾
-            const desk = new THREE.Mesh(
-                new THREE.BoxGeometry(2.6, 0.15, 1.3),
-                new THREE.MeshStandardMaterial({ color: 0x5c3d28 })
-            );
-            desk.position.set(-4.5, 1.4, 3.8);
-            desk.castShadow = true;
-            roomGroup.add(desk);
+            // 可躲藏家具（躲在內部或下方不會被電蚊拍偵測）
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.75 });
+            const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.8 });
+
+            // 1. 鏤空書桌
+            const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 1.5), woodMat);
+            deskTop.position.set(-4.3, 1.45, 3.8);
+            deskTop.castShadow = true;
+            roomGroup.add(deskTop);
+
+            const legGeo = new THREE.BoxGeometry(0.14, 1.45, 0.14);
+            [[-5.55, 3.15], [-3.05, 3.15], [-5.55, 4.45], [-3.05, 4.45]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(legGeo, darkWoodMat);
+                leg.position.set(lx, 0.725, lz);
+                leg.castShadow = true;
+                roomGroup.add(leg);
+            });
+            coverZones.push({
+                name: '書桌下方',
+                min: new THREE.Vector3(-5.6, 0.1, 3.05),
+                max: new THREE.Vector3(-3.0, 1.42, 4.55)
+            });
+
+            // 2. 半開雙門衣櫃
+            const wardrobeX = 5.4, wardrobeZ = -1.2;
+            const wBack = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.6, 2.4), darkWoodMat);
+            wBack.position.set(wardrobeX + 0.65, 1.8, wardrobeZ);
+            const wLeft = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 0.15), woodMat);
+            wLeft.position.set(wardrobeX, 1.8, wardrobeZ - 1.15);
+            const wRight = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 0.15), woodMat);
+            wRight.position.set(wardrobeX, 1.8, wardrobeZ + 1.15);
+            const wTop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.15, 2.45), woodMat);
+            wTop.position.set(wardrobeX, 3.55, wardrobeZ);
+            const wShelf = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 2.2), darkWoodMat);
+            wShelf.position.set(wardrobeX, 1.85, wardrobeZ);
+            const wDoor1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.4, 1.05), woodMat);
+            wDoor1.position.set(wardrobeX - 0.85, 1.8, wardrobeZ - 1.45);
+            wDoor1.rotation.y = 0.65;
+            const wDoor2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.4, 1.05), woodMat);
+            wDoor2.position.set(wardrobeX - 0.85, 1.8, wardrobeZ + 1.45);
+            wDoor2.rotation.y = -0.65;
+            roomGroup.add(wBack, wLeft, wRight, wTop, wShelf, wDoor1, wDoor2);
+
+            coverZones.push({
+                name: '半開衣櫃內部',
+                min: new THREE.Vector3(wardrobeX - 0.65, 0.15, wardrobeZ - 1.08),
+                max: new THREE.Vector3(wardrobeX + 0.58, 3.48, wardrobeZ + 1.08)
+            });
+
+            // 3. 床尾長條矮凳
+            const benchTop = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.85), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }));
+            benchTop.position.set(0, 0.72, 0.65);
+            benchTop.castShadow = true;
+            roomGroup.add(benchTop);
+            [[-1.15, 0.32], [1.15, 0.32], [-1.15, 0.98], [1.15, 0.98]].forEach(([bx, bz]) => {
+                const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.12), darkWoodMat);
+                bLeg.position.set(bx, 0.325, bz);
+                roomGroup.add(bLeg);
+            });
+            coverZones.push({
+                name: '床尾矮凳下方',
+                min: new THREE.Vector3(-1.25, 0.08, 0.22),
+                max: new THREE.Vector3(1.25, 0.68, 1.08)
+            });
+
+            // 4. 角落龜背芋大盆栽
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.65, 16), new THREE.MeshStandardMaterial({ color: 0x9a3412 }));
+            pot.position.set(5.1, 0.325, 4.6);
+            roomGroup.add(pot);
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7, side: THREE.DoubleSide });
+            for (let i = 0; i < 8; i++) {
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), foliageMat);
+                leaf.scale.set(1.2, 0.35, 0.9);
+                const ang = (i / 8) * Math.PI * 2;
+                leaf.position.set(5.1 + Math.cos(ang) * 0.42, 1.15 + (i % 3) * 0.32, 4.6 + Math.sin(ang) * 0.42);
+                leaf.rotation.set(0.3, ang, 0.4);
+                roomGroup.add(leaf);
+            }
+            coverZones.push({
+                name: '龜背芋盆栽葉叢',
+                min: new THREE.Vector3(4.25, 0.65, 3.75),
+                max: new THREE.Vector3(5.95, 2.25, 5.45)
+            });
+
+            // 5. 木質開放書架
+            const shelfX = -5.5, shelfZ = -4.2;
+            const sLeft = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.0, 0.12), darkWoodMat);
+            sLeft.position.set(shelfX, 1.5, shelfZ - 0.95);
+            const sRight = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.0, 0.12), darkWoodMat);
+            sRight.position.set(shelfX, 1.5, shelfZ + 0.95);
+            roomGroup.add(sLeft, sRight);
+            for (let sy of [0.1, 1.0, 2.0, 2.95]) {
+                const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 2.0), woodMat);
+                board.position.set(shelfX, sy, shelfZ);
+                roomGroup.add(board);
+            }
+            coverZones.push({
+                name: '木質開放書架層格',
+                min: new THREE.Vector3(shelfX - 0.42, 0.15, shelfZ - 0.88),
+                max: new THREE.Vector3(shelfX + 0.45, 2.9, shelfZ + 0.88)
+            });
+
+            // 6. 熟睡人類身體與棉被周邊掩體
+            coverZones.push({
+                name: '人類身體與棉被掩護區',
+                min: new THREE.Vector3(-1.35, 0.95, -5.15),
+                max: new THREE.Vector3(1.35, 1.95, -0.15)
+            });
 
             scene.add(roomGroup);
         }
@@ -724,7 +884,7 @@
             const blanketMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.9 });
             const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.9 });
 
-            // 頭部
+            // 頭部與雙耳
             humanHead = new THREE.Group();
             humanHead.position.set(0, 1.42, -4.55);
 
@@ -733,59 +893,57 @@
             headMesh.castShadow = true;
             humanHead.add(headMesh);
 
-            // 頭髮
             const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.375, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
             hairMesh.rotation.x = -0.3;
             humanHead.add(hairMesh);
 
-            // 閉上的眼睛與鼻子
             const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 12), skinMat);
             nose.position.set(0, 0.34, 0.04);
             humanHead.add(nose);
 
             // 左右耳朵模型
-            const leftEar = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), skinMat);
-            leftEar.scale.set(0.5, 1.2, 0.9);
-            leftEar.position.set(-0.35, 0.02, 0);
-            const rightEar = leftEar.clone();
-            rightEar.position.x = 0.35;
+            const earGeo = new THREE.SphereGeometry(0.085, 12, 12);
+            earGeo.scale(0.45, 1.1, 0.75);
+            const leftEar = new THREE.Mesh(earGeo, skinMat);
+            leftEar.position.set(-0.34, 0.02, 0.02);
+            const rightEar = new THREE.Mesh(earGeo, skinMat);
+            rightEar.position.set(0.34, 0.02, 0.02);
             humanHead.add(leftEar, rightEar);
+
+            // 耳邊嗡嗡任務視覺軌道光圈
+            const earRingGeo = new THREE.RingGeometry(0.55, 0.95, 36);
+            const earRingMat = new THREE.MeshBasicMaterial({
+                color: 0xc084fc,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.38
+            });
+            earBuzzRingMesh = new THREE.Mesh(earRingGeo, earRingMat);
+            earBuzzRingMesh.rotation.x = -Math.PI / 2;
+            earBuzzRingMesh.position.set(0, 0.05, 0);
+            humanHead.add(earBuzzRingMesh);
 
             humanGroup.add(humanHead);
 
-            // 建立耳朵旁干擾任務光環視覺提示（圍繞頭部兩側）
-            earAuraGroup = new THREE.Group();
-            earAuraGroup.position.copy(humanHead.position);
-            const earRingGeo = new THREE.TorusGeometry(0.95, 0.02, 12, 48);
-            const earRingMat = new THREE.MeshBasicMaterial({
-                color: 0xc084fc,
-                transparent: true,
-                opacity: 0.55
-            });
-            const earRing = new THREE.Mesh(earRingGeo, earRingMat);
-            earRing.rotation.x = Math.PI / 2;
-            earAuraGroup.add(earRing);
-            scene.add(earAuraGroup);
-
-            // 脖子 (目標點 1)
+            // 脖子
             const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.3, 16), skinMat);
             neck.rotation.x = Math.PI / 2;
             neck.position.set(0, 1.24, -4.15);
             humanGroup.add(neck);
 
-            // 軀幹（睡衣 + 呼吸起伏）
+            // 軀幹
             humanChest = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 1.45), pajamaMat);
             humanChest.position.set(0, 1.22, -3.3);
             humanChest.castShadow = true;
             humanGroup.add(humanChest);
 
-            // 棉被（蓋住腰部到大腿）
+            // 棉被
             const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.46, 1.65), blanketMat);
             blanket.position.set(0, 1.24, -2.05);
             blanket.castShadow = true;
             humanGroup.add(blanket);
 
-            // 露出的左前臂（目標點 2）
+            // 左前臂與右前臂
             const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 1.05, 16), skinMat);
             leftArm.rotation.x = Math.PI / 2;
             leftArm.rotation.z = 0.25;
@@ -793,7 +951,27 @@
             leftArm.castShadow = true;
             humanGroup.add(leftArm);
 
-            // 露出的右小腿（從棉被伸出散熱，目標點 3）
+            const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 1.05, 16), skinMat);
+            rightArm.rotation.x = Math.PI / 2;
+            rightArm.rotation.z = -0.25;
+            rightArm.position.set(0.82, 1.15, -3.1);
+            rightArm.castShadow = true;
+            humanGroup.add(rightArm);
+
+            // 完整雙腿與雙腳掌
+            const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 1.15, 16), skinMat);
+            leftLeg.rotation.x = Math.PI / 2;
+            leftLeg.rotation.z = 0.14;
+            leftLeg.position.set(-0.42, 1.15, -0.82);
+            leftLeg.castShadow = true;
+            humanGroup.add(leftLeg);
+
+            const leftFoot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.12), skinMat);
+            leftFoot.position.set(-0.49, 1.20, -0.24);
+            leftFoot.rotation.x = -0.2;
+            leftFoot.castShadow = true;
+            humanGroup.add(leftFoot);
+
             const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 1.15, 16), skinMat);
             rightLeg.rotation.x = Math.PI / 2;
             rightLeg.rotation.z = -0.18;
@@ -801,22 +979,32 @@
             rightLeg.castShadow = true;
             humanGroup.add(rightLeg);
 
+            const rightFoot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.12), skinMat);
+            rightFoot.position.set(0.54, 1.20, -0.26);
+            rightFoot.rotation.x = -0.2;
+            rightFoot.castShadow = true;
+            humanGroup.add(rightFoot);
+
             scene.add(humanGroup);
 
-            // 建立三個發光吸血目標區
+            // 建立發光吸血目標區（分數權重：耳朵 2.4x > 脖子 1.6x > 四肢 1.0x）
             const zonesData = [
-                { name: '左前臂皮膚', pos: new THREE.Vector3(-0.82, 1.27, -3.1), radius: 0.42 },
-                { name: '右小腿皮膚', pos: new THREE.Vector3(0.45, 1.29, -0.85), radius: 0.42 },
-                { name: '頸部動脈區 (高風險高報酬)', pos: new THREE.Vector3(0.0, 1.41, -4.15), radius: 0.36, bonus: 1.4 }
+                { name: '左前臂皮膚', pos: new THREE.Vector3(-0.82, 1.27, -3.1), radius: 0.42, bonus: 1.0, scoreMult: 1.0, color: 0x22d3ee },
+                { name: '右前臂皮膚', pos: new THREE.Vector3(0.82, 1.27, -3.1), radius: 0.42, bonus: 1.0, scoreMult: 1.0, color: 0x22d3ee },
+                { name: '左小腿皮膚', pos: new THREE.Vector3(-0.42, 1.29, -0.82), radius: 0.42, bonus: 1.0, scoreMult: 1.0, color: 0x22d3ee },
+                { name: '右小腿皮膚', pos: new THREE.Vector3(0.45, 1.29, -0.85), radius: 0.42, bonus: 1.0, scoreMult: 1.0, color: 0x22d3ee },
+                { name: '頸部動脈區', pos: new THREE.Vector3(0.0, 1.41, -4.15), radius: 0.36, bonus: 1.35, scoreMult: 1.6, color: 0xf43f5e },
+                { name: '左耳廓微血管', pos: new THREE.Vector3(-0.42, 1.48, -4.55), radius: 0.34, bonus: 1.6, scoreMult: 2.4, color: 0xfacc15 },
+                { name: '右耳廓微血管', pos: new THREE.Vector3(0.42, 1.48, -4.55), radius: 0.34, bonus: 1.6, scoreMult: 2.4, color: 0xfacc15 }
             ];
 
             zonesData.forEach(z => {
                 const ringGeo = new THREE.RingGeometry(0.12, 0.24, 32);
                 const ringMat = new THREE.MeshBasicMaterial({
-                    color: z.bonus ? 0xf43f5e : 0x22d3ee,
+                    color: z.color,
                     side: THREE.DoubleSide,
                     transparent: true,
-                    opacity: 0.75
+                    opacity: 0.8
                 });
                 const ringMesh = new THREE.Mesh(ringGeo, ringMat);
                 ringMesh.rotation.x = -Math.PI / 2;
@@ -829,11 +1017,12 @@
                     pos: z.pos,
                     radius: z.radius,
                     bonus: z.bonus || 1.0,
+                    scoreMult: z.scoreMult || 1.0,
                     mesh: ringMesh
                 });
             });
 
-            // 巨型拍擊手掌（平時隱藏在上方）
+            // 巨型拍擊手掌
             slapHandGroup = new THREE.Group();
             const palm = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.18, 0.95), skinMat);
             slapHandGroup.add(palm);
@@ -851,14 +1040,11 @@
             mosquitoGroup = new THREE.Group();
 
             const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.3 });
-            const stripeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
 
-            // 胸部
             const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), bodyMat);
             thorax.scale.set(0.9, 1.0, 1.3);
             mosquitoGroup.add(thorax);
 
-            // 頭部與複眼
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), bodyMat);
             head.position.set(0, 0.01, -0.085);
             mosquitoGroup.add(head);
@@ -870,7 +1056,6 @@
             rightEye.position.x = 0.025;
             mosquitoGroup.add(leftEye, rightEye);
 
-            // 尖銳吸血口器 (Proboscis)
             const proboscis = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.003, 0.008, 0.14, 8),
                 new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 })
@@ -879,7 +1064,6 @@
             proboscis.position.set(0, -0.015, -0.16);
             mosquitoGroup.add(proboscis);
 
-            // 腹部（會隨著吸血量變大變紅！）
             const abdomenGeo = new THREE.SphereGeometry(0.055, 16, 16);
             const abdomenMat = new THREE.MeshStandardMaterial({
                 color: 0x334155,
@@ -892,7 +1076,6 @@
             abdomenMesh.position.set(0, -0.01, 0.14);
             mosquitoGroup.add(abdomenMesh);
 
-            // 半透明翅膀（高速拍動）
             const wingGeo = new THREE.PlaneGeometry(0.24, 0.065);
             wingGeo.translate(0.12, 0, 0);
             const wingMat = new THREE.MeshBasicMaterial({
@@ -911,7 +1094,6 @@
             leftWing.position.set(-0.03, 0.05, 0);
             mosquitoGroup.add(leftWing);
 
-            // 六隻細長蚊子腳
             const legMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
             for (let side of [-1, 1]) {
                 for (let i = 0; i < 3; i++) {
@@ -928,7 +1110,7 @@
         }
 
         function buildHazards() {
-            // 1. 天花板旋轉吊扇（碰觸會被捲飛重創）
+            // 1. 天花板旋轉吊扇
             ceilingFanGroup = new THREE.Group();
             ceilingFanGroup.position.set(0, 6.45, 0.8);
 
@@ -949,7 +1131,7 @@
             }
             scene.add(ceilingFanGroup);
 
-            // 2. 巡邏高壓電蚊拍（發出藍紫光，碰觸直接電焦）
+            // 2. 巡邏高壓電蚊拍（附帶前方可視偵測光錐）
             zapperGroup = new THREE.Group();
             zapperGroup.position.set(2.5, 2.4, 1.5);
 
@@ -979,7 +1161,28 @@
             gridMesh.scale.set(0.85, 1.15, 1);
             zapperGroup.add(gridMesh);
 
-            const zapperLight = new THREE.PointLight(0x38bdf8, 0.9, 3.5);
+            // 電蚊拍拍面前方可視偵測光錐
+            const detectLength = 4.8;
+            const detectRadius = 1.95;
+            const coneGeo = new THREE.ConeGeometry(detectRadius, detectLength, 28, 1, true);
+            coneGeo.rotateX(-Math.PI / 2);
+            coneGeo.translate(0, 0, detectLength / 2);
+            zapperConeMat = new THREE.MeshBasicMaterial({
+                color: 0xfacc15,
+                transparent: true,
+                opacity: 0.22,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            zapperConeMesh = new THREE.Mesh(coneGeo, zapperConeMat);
+            const coneWire = new THREE.LineSegments(
+                new THREE.EdgesGeometry(coneGeo),
+                new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.35 })
+            );
+            zapperConeMesh.add(coneWire);
+            zapperGroup.add(zapperConeMesh);
+
+            zapperLight = new THREE.PointLight(0x38bdf8, 0.9, 3.5);
             zapperGroup.add(zapperLight);
 
             scene.add(zapperGroup);
@@ -1013,8 +1216,11 @@
         function resetGame() {
             gameState.status = 'playing';
             gameState.blood = 0;
+            gameState.bloodScorePts = 0;
             gameState.earBuzzTime = 0;
             gameState.isNearEar = false;
+            gameState.isHidden = false;
+            gameState.hiddenSpotName = '';
             gameState.alert = 0;
             gameState.stamina = 100;
             gameState.elapsedTime = 0;
@@ -1023,9 +1229,10 @@
             gameState.landedZone = null;
             gameState.nearbyZone = null;
             gameState.takeoffCooldown = 0;
-            gameState.suckTickTimer = 0;
             gameState.slapState = 'idle';
             gameState.slapTimer = 0;
+            gameState.zapperChasing = false;
+            gameState.zapperLostTimer = 0;
 
             player.pos.set(-4.2, 3.0, 4.2);
             player.vel.set(0, 0, 0);
@@ -1033,14 +1240,21 @@
             player.pitch = -0.15;
             player.roll = 0;
 
-            // 重置蚊子肚子大小與顏色
             abdomenMesh.scale.set(0.85, 0.85, 2.2);
             abdomenMesh.material.color.setHex(0x334155);
             abdomenMesh.material.emissiveIntensity = 0;
 
-            // 重置耳朵光圈顏色為紫色
-            if (earAuraGroup && earAuraGroup.children[0]) {
-                earAuraGroup.children[0].material.color.setHex(0xc084fc);
+            if (earBuzzRingMesh) {
+                earBuzzRingMesh.material.color.setHex(0xc084fc);
+                earBuzzRingMesh.material.opacity = 0.38;
+            }
+
+            if (zapperConeMat) {
+                zapperConeMat.color.setHex(0xfacc15);
+                zapperConeMat.opacity = 0.22;
+            }
+            if (zapperLight) {
+                zapperLight.color.setHex(0x38bdf8);
             }
 
             slapHandGroup.visible = false;
@@ -1049,12 +1263,26 @@
             document.getElementById('end-screen').classList.add('hidden');
             document.getElementById('hud').classList.remove('hidden');
 
+            mouseState.lastX = null;
+            mouseState.lastY = null;
+            requestPointerLockSafe();
             audio.startBuzz();
+        }
+
+        function calculateScore(isWin = true) {
+            const bloodPts = Math.floor(gameState.bloodScorePts);
+            const earPts = Math.floor(Math.min(EAR_MISSION_TARGET, gameState.earBuzzTime) * 120);
+            const dodgePts = gameState.dodges * 180;
+            const remainingTime = Math.max(0, TIME_LIMIT_TARGET - gameState.elapsedTime);
+            const timeBonus = isWin ? Math.floor(remainingTime * 28) : 0;
+            const stealthBonus = isWin ? Math.floor((100 - gameState.alert) * 5) : 0;
+            return bloodPts + earPts + dodgePts + timeBonus + stealthBonus;
         }
 
         function endGame(isWin, reasonTitle, reasonDesc) {
             gameState.status = isWin ? 'won' : 'lost';
             audio.stopBuzz();
+            exitPointerLockSafe();
 
             if (isWin) {
                 audio.playWin();
@@ -1068,81 +1296,95 @@
             document.getElementById('end-icon').textContent = isWin ? '🩸' : '💥';
             document.getElementById('end-title').textContent = reasonTitle;
             document.getElementById('end-title').className = isWin
-                ? 'text-3xl font-black text-emerald-400'
-                : 'text-3xl font-black text-rose-500';
+                ? 'text-2xl sm:text-3xl font-black text-emerald-400'
+                : 'text-2xl sm:text-3xl font-black text-rose-500';
             document.getElementById('end-desc').textContent = reasonDesc;
 
+            const finalScore = calculateScore(isWin);
+
             document.getElementById('stat-blood').textContent = `${Math.floor(gameState.blood)}%`;
-            document.getElementById('stat-ear').textContent = `${Math.min(5.0, gameState.earBuzzTime).toFixed(1)} / 5.0 秒`;
+            document.getElementById('stat-ear').textContent = `${Math.min(EAR_MISSION_TARGET, gameState.earBuzzTime).toFixed(1)}s / ${EAR_MISSION_TARGET.toFixed(1)}s`;
             document.getElementById('stat-time').textContent = formatTime(gameState.elapsedTime);
             document.getElementById('stat-dodges').textContent = `${gameState.dodges} 次`;
+            document.getElementById('stat-score').textContent = `${finalScore.toLocaleString()} 分`;
 
             let rank = 'C 級菜鳥蚊';
-            if (isWin && gameState.elapsedTime < 45 && gameState.alert < 60) rank = 'SSS 級無聲死神';
-            else if (isWin) rank = 'S 級暗夜吸血鬼';
-            else if (gameState.blood >= 60 || gameState.earBuzzTime >= 5.0) rank = 'B 級貪心小蚊子';
+            if (isWin && finalScore >= 3600) rank = 'SSS 級無聲死神';
+            else if (isWin && finalScore >= 2600) rank = 'S 級暗夜吸血鬼';
+            else if (isWin) rank = 'A 級資深夜襲者';
+            else if (gameState.blood >= 60) rank = 'B 級貪心小蚊子';
             document.getElementById('stat-rank').textContent = rank;
+        }
+
+        function checkCoverZones() {
+            if (gameState.isLanded) {
+                gameState.isHidden = true;
+                gameState.hiddenSpotName = '人類皮膚貼身掩護';
+                return;
+            }
+            gameState.isHidden = false;
+            gameState.hiddenSpotName = '';
+            for (let cz of coverZones) {
+                if (
+                    player.pos.x >= cz.min.x && player.pos.x <= cz.max.x &&
+                    player.pos.y >= cz.min.y && player.pos.y <= cz.max.y &&
+                    player.pos.z >= cz.min.z && player.pos.z <= cz.max.z
+                ) {
+                    gameState.isHidden = true;
+                    gameState.hiddenSpotName = cz.name;
+                    break;
+                }
+            }
         }
 
         function updateSimulation(dt) {
             if (gameState.status !== 'playing') return;
 
             gameState.elapsedTime += dt;
-            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
-
-            // 更新起飛保護冷卻時間
             if (gameState.takeoffCooldown > 0) {
                 gameState.takeoffCooldown = Math.max(0, gameState.takeoffCooldown - dt);
             }
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
 
             // 1. 熟睡人類呼吸動畫
             const breath = Math.sin(gameState.elapsedTime * 2.2);
             humanChest.scale.y = 1 + breath * 0.08;
             humanChest.position.y = 1.22 + breath * 0.015;
 
-            // 2. 吊扇與電蚊拍移動
+            // 檢查是否躲在家具或人類身體旁
+            checkCoverZones();
+
+            // 2. 吊扇旋轉與電蚊拍移動 / 偵測光錐追擊
             ceilingFanGroup.rotation.y += dt * 7.5;
+            updateZapper(dt, cfg);
 
-            const zapTime = gameState.elapsedTime * cfg.zapperSpeed;
-            zapperGroup.position.x = Math.sin(zapTime * 0.9) * 3.4;
-            zapperGroup.position.y = 2.3 + Math.sin(zapTime * 2.1) * 0.65;
-            zapperGroup.position.z = 1.6 + Math.cos(zapTime * 0.7) * 1.8;
-            zapperGroup.rotation.y = Math.sin(zapTime) * 0.8;
-
-            // 3. 目標光圈與耳朵任務光環脈動效果
+            // 3. 目標光圈脈動效果
             targetZones.forEach((zone, idx) => {
                 const pulse = 1 + Math.sin(gameState.elapsedTime * 5 + idx) * 0.18;
                 zone.mesh.scale.set(pulse, pulse, 1);
             });
-            if (earAuraGroup) {
-                earAuraGroup.rotation.y += dt * 1.2;
-                const earPulse = 1 + Math.sin(gameState.elapsedTime * 4) * 0.08;
-                earAuraGroup.scale.set(earPulse, 1, earPulse);
-            }
 
             // 4. 處理蚊子飛行或降落狀態
             const isSuckPressed = keys['Space'] || keys['KeyE'] || keys['MouseLeft'] || touchInput.action;
             const isSprintPressed = (keys['ShiftLeft'] || keys['ShiftRight'] || (touchInput.action && !gameState.nearbyZone)) && gameState.stamina > 5;
 
             if (gameState.isLanded) {
-                // 已降落在皮膚上
                 player.speed = 0;
                 player.vel.set(0, 0, 0);
                 player.pos.copy(gameState.landedZone.pos);
                 player.pos.y += 0.06;
-                gameState.isNearEar = false;
 
-                // 恢復耐力
                 gameState.stamina = Math.min(100, gameState.stamina + dt * 25);
 
-                // 按住空白鍵或左鍵進行吸血
                 if (isSuckPressed) {
+                    const prevBlood = gameState.blood;
                     const gain = cfg.suckSpeed * gameState.landedZone.bonus * dt;
                     gameState.blood = Math.min(100, gameState.blood + gain);
-                    // 吸血時人類警覺值持續上升
-                    gameState.alert = Math.min(100, gameState.alert + (15 * cfg.alertMult) * dt);
+                    const actualGain = gameState.blood - prevBlood;
+                    gameState.bloodScorePts += actualGain * 8 * (gameState.landedZone.scoreMult || 1.0);
+                    const zoneAlertMult = gameState.landedZone.scoreMult >= 2.0 ? 1.65 : (gameState.landedZone.scoreMult > 1.0 ? 1.3 : 1.0);
+                    gameState.alert = Math.min(100, gameState.alert + (15 * cfg.alertMult * zoneAlertMult) * dt);
 
-                    // 蚊子肚子膨脹與變紅
                     const ratio = gameState.blood / 100;
                     abdomenMesh.scale.set(0.85 + ratio * 0.75, 0.85 + ratio * 0.75, 2.2 + ratio * 0.4);
                     abdomenMesh.material.emissiveIntensity = ratio * 1.2;
@@ -1153,35 +1395,27 @@
                         audio.playSuckTick(ratio);
                     }
 
-                    // 雙重過關條件：吸滿 100% 血 + 耳邊干擾累計 5 秒
-                    if (gameState.blood >= 100 && gameState.earBuzzTime >= 5.0) {
-                        endGame(true, '雙重任務完美達成！', '你不僅吸滿了 100% 鮮血，還在人類耳邊嗡嗡滿 5 秒全身而退！');
+                    if (gameState.blood >= 100 && gameState.earBuzzTime >= EAR_MISSION_TARGET) {
+                        endGame(true, '雙重任務完美達成！', '你不但吸飽了鮮血，還成功在人類耳邊嗡嗡干擾滿 5 秒並全身而退！');
                         return;
                     }
                 } else {
-                    // 未吸血時警覺值緩慢下降
                     gameState.alert = Math.max(0, gameState.alert - 6 * dt);
                 }
 
-                // 若按方向鍵或上升鍵則立即起飛，並啟動起飛保護冷卻防止立刻被吸回地面
                 if (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] || keys['ArrowUp'] || Math.abs(touchInput.moveY) > 0.2 || touchInput.up) {
                     gameState.isLanded = false;
                     gameState.landedZone = null;
+                    gameState.nearbyZone = null;
                     gameState.takeoffCooldown = 0.85;
                     player.pos.y += 0.45;
                     player.vel.y = 2.8;
                 }
             } else {
-                // 自由飛行物理（自動跟隨滑鼠邊緣持續平滑轉向 + 鍵盤微調）
                 let turnInput = 0;
                 if (keys['KeyA'] || keys['ArrowLeft']) turnInput += 1;
                 if (keys['KeyD'] || keys['ArrowRight']) turnInput -= 1;
                 turnInput -= touchInput.moveX;
-
-                if (Math.abs(mouseState.normX) > 0.25 && !document.pointerLockElement) {
-                    const edgeFactor = (Math.abs(mouseState.normX) - 0.25) / 0.75;
-                    turnInput -= Math.sign(mouseState.normX) * edgeFactor * 1.1;
-                }
 
                 player.yaw += turnInput * 2.4 * dt;
                 player.roll = THREE.MathUtils.lerp(player.roll, turnInput * 0.45, dt * 8);
@@ -1195,7 +1429,6 @@
                 if (keys['Space'] || keys['KeyE'] || touchInput.up) verticalInput += 1;
                 if (keys['KeyC'] || keys['ControlLeft'] || touchInput.down) verticalInput -= 1;
 
-                // 耐力消耗與恢復
                 if (isSprintPressed && (forwardInput > 0 || verticalInput !== 0)) {
                     gameState.stamina = Math.max(0, gameState.stamina - dt * 32);
                 } else {
@@ -1207,68 +1440,70 @@
 
                 const targetVel = new THREE.Vector3();
                 targetVel.addScaledVector(forwardDir, forwardInput * maxSpeed);
-                // 前進時依據滑鼠俯仰角自動爬升或俯衝
-                targetVel.y = verticalInput * (isSprintPressed ? 3.6 : 2.3) + (forwardInput * Math.sin(player.pitch) * maxSpeed * 0.85);
-
-                // 輕微懸停自然上下浮動
+                targetVel.y = verticalInput * (isSprintPressed ? 3.6 : 2.3) + forwardInput * Math.sin(player.pitch) * (maxSpeed * 0.85);
                 targetVel.y += Math.sin(gameState.elapsedTime * 7) * 0.15;
 
                 player.vel.lerp(targetVel, dt * 7.5);
                 player.pos.addScaledVector(player.vel, dt);
                 player.speed = player.vel.length();
 
-                // 房間邊界碰撞限制
                 player.pos.x = THREE.MathUtils.clamp(player.pos.x, -5.9, 5.9);
                 player.pos.z = THREE.MathUtils.clamp(player.pos.z, -5.9, 5.9);
                 player.pos.y = THREE.MathUtils.clamp(player.pos.y, 0.25, 6.55);
 
-                // 檢查是否靠近可吸血目標區（冷卻結束且非向上爬升時才自動降落）
                 gameState.nearbyZone = null;
-                for (let z of targetZones) {
-                    const dist = player.pos.distanceTo(z.pos);
-                    if (dist < z.radius + 0.35) {
-                        gameState.nearbyZone = z;
-                        if (gameState.takeoffCooldown <= 0 && dist < z.radius && player.speed < 2.6 && player.vel.y <= 0.5) {
-                            gameState.isLanded = true;
-                            gameState.landedZone = z;
-                            break;
+                if (gameState.takeoffCooldown <= 0) {
+                    for (let z of targetZones) {
+                        const dist = player.pos.distanceTo(z.pos);
+                        if (dist < z.radius + 0.35) {
+                            gameState.nearbyZone = z;
+                            if (dist < z.radius && player.speed < 2.6 && player.vel.y <= 0.5) {
+                                gameState.isLanded = true;
+                                gameState.landedZone = z;
+                                break;
+                            }
                         }
                     }
                 }
 
-                // 檢查是否在人類耳朵旁邊飛行（累計 5 秒干擾任務）
-                const headDist = player.pos.distanceTo(humanHead.position);
-                if (headDist < 1.05) {
-                    gameState.isNearEar = true;
-                    gameState.earBuzzTime = Math.min(5.0, gameState.earBuzzTime + dt);
-                    if (gameState.earBuzzTime >= 5.0 && earAuraGroup && earAuraGroup.children[0]) {
-                        earAuraGroup.children[0].material.color.setHex(0x34d399);
+                const leftEarPos = new THREE.Vector3(-0.38, 1.45, -4.55);
+                const rightEarPos = new THREE.Vector3(0.38, 1.45, -4.55);
+                const earDist = Math.min(player.pos.distanceTo(leftEarPos), player.pos.distanceTo(rightEarPos));
+                gameState.isNearEar = earDist < 1.15;
+
+                if (gameState.isNearEar) {
+                    gameState.earBuzzTime = Math.min(EAR_MISSION_TARGET, gameState.earBuzzTime + dt);
+                    if (earBuzzRingMesh) {
+                        if (gameState.earBuzzTime >= EAR_MISSION_TARGET) {
+                            earBuzzRingMesh.material.color.setHex(0x34d399);
+                            earBuzzRingMesh.material.opacity = 0.55;
+                        } else {
+                            earBuzzRingMesh.material.opacity = 0.65 + Math.sin(gameState.elapsedTime * 12) * 0.25;
+                        }
                     }
-                    // 雙重過關條件判定
-                    if (gameState.blood >= 100 && gameState.earBuzzTime >= 5.0) {
-                        endGame(true, '雙重任務完美達成！', '你不僅吸滿了 100% 鮮血，還在人類耳邊嗡嗡滿 5 秒全身而退！');
+                    if (gameState.blood >= 100 && gameState.earBuzzTime >= EAR_MISSION_TARGET) {
+                        endGame(true, '雙重任務完美達成！', '你不但吸飽了鮮血，還成功在人類耳邊嗡嗡干擾滿 5 秒並全身而退！');
                         return;
                     }
-                } else {
-                    gameState.isNearEar = false;
+                } else if (earBuzzRingMesh) {
+                    earBuzzRingMesh.material.opacity = gameState.earBuzzTime >= EAR_MISSION_TARGET ? 0.45 : 0.35;
                 }
 
-                // 飛行噪音對人類警覺值的影響
-                if (headDist < 2.6) {
-                    const proximityFactor = (2.6 - headDist) / 2.6;
-                    const noiseMult = isSprintPressed ? 2.8 : 1.2;
-                    // 在耳朵旁邊干擾區（headDist < 1.05）時，警覺值上升速度大幅加快
-                    const earZoneMult = gameState.isNearEar ? 2.2 : 1.0;
-                    gameState.alert = Math.min(100, gameState.alert + proximityFactor * noiseMult * earZoneMult * 26 * cfg.alertMult * dt);
+                const headDist = player.pos.distanceTo(humanHead.position);
+                if (headDist < 2.8) {
+                    const proximityFactor = (2.8 - headDist) / 2.8;
+                    const noiseMult = isSprintPressed ? 3.2 : 1.45;
+                    const earBuzzMult = gameState.isNearEar ? 2.9 : 1.0;
+                    gameState.alert = Math.min(100, gameState.alert + proximityFactor * noiseMult * earBuzzMult * 34 * cfg.alertMult * dt);
                 } else {
                     gameState.alert = Math.max(0, gameState.alert - 8 * dt);
                 }
             }
 
-            // 5. 巨掌拍擊機制（當警覺值滿 100% 時觸發）
+            // 5. 巨掌拍擊機制
             updateSlapMechanic(dt, cfg);
 
-            // 6. 危險障礙物碰撞檢測（吊扇 & 電蚊拍）
+            // 6. 危險障礙物碰撞檢測
             checkHazardCollisions();
 
             // 7. 更新蚊子 3D 模型與翅膀動畫
@@ -1285,12 +1520,87 @@
                 leftWing.rotation.z = -0.1;
             }
 
-            // 更新音效頻率
-            audio.updateBuzz(Math.min(1, player.speed / 4), gameState.isLanded, isSprintPressed);
+            audio.updateBuzz(Math.min(1, player.speed / 4), gameState.isLanded, isSprintPressed, gameState.elapsedTime);
 
             // 8. 更新攝影機跟隨與 HUD
             updateCamera(dt);
             updateHUD();
+        }
+
+        function updateZapper(dt, cfg) {
+            const zapTime = gameState.elapsedTime * cfg.zapperSpeed;
+            const patrolPos = new THREE.Vector3(
+                Math.sin(zapTime * 0.72) * 5.2,
+                2.35 + Math.sin(zapTime * 1.85) * 1.15,
+                -1.2 + Math.cos(zapTime * 0.58) * 3.8
+            );
+
+            const zapForward = new THREE.Vector3(0, 0, 1).applyQuaternion(zapperGroup.quaternion).normalize();
+            const toPlayer = player.pos.clone().sub(zapperGroup.position);
+            const distToPlayer = toPlayer.length();
+            let inDetectCone = false;
+
+            if (!gameState.isHidden && distToPlayer > 0.01 && distToPlayer < 4.8) {
+                const forwardProj = toPlayer.dot(zapForward);
+                if (forwardProj > 0 && forwardProj < 4.8) {
+                    const perpDist = Math.sqrt(Math.max(0, distToPlayer * distToPlayer - forwardProj * forwardProj));
+                    const coneRadiusAtDist = (forwardProj / 4.8) * 1.95;
+                    if (perpDist <= coneRadiusAtDist) {
+                        inDetectCone = true;
+                    }
+                }
+            }
+
+            if (inDetectCone) {
+                gameState.zapperChasing = true;
+                gameState.zapperLostTimer = 0;
+            } else if (gameState.zapperChasing) {
+                gameState.zapperLostTimer += dt * (gameState.isHidden ? 2.5 : 1.0);
+                if (gameState.zapperLostTimer >= 1.5) {
+                    gameState.zapperChasing = false;
+                    gameState.zapperLostTimer = 0;
+                }
+            }
+
+            const defaultZ = new THREE.Vector3(0, 0, 1);
+
+            if (gameState.zapperChasing) {
+                if (zapperConeMat) {
+                    zapperConeMat.color.setHex(0xef4444);
+                    zapperConeMat.opacity = 0.34 + Math.sin(gameState.elapsedTime * 18) * 0.12;
+                }
+                if (zapperLight) zapperLight.color.setHex(0xef4444);
+
+                const chaseDir = player.pos.clone().sub(zapperGroup.position);
+                if (chaseDir.lengthSq() > 0.0001) {
+                    chaseDir.normalize();
+                    const chaseSpeed = cfg.zapChaseSpeed || 3.1;
+                    zapperGroup.position.addScaledVector(chaseDir, chaseSpeed * dt);
+                    const targetQuat = new THREE.Quaternion().setFromUnitVectors(defaultZ, chaseDir);
+                    zapperGroup.quaternion.slerp(targetQuat, Math.min(1, dt * 6));
+                }
+            } else {
+                if (zapperConeMat) {
+                    zapperConeMat.color.setHex(0xfacc15);
+                    zapperConeMat.opacity = 0.22;
+                }
+                if (zapperLight) zapperLight.color.setHex(0x38bdf8);
+
+                const toPatrol = patrolPos.clone().sub(zapperGroup.position);
+                if (toPatrol.lengthSq() > 0.01) {
+                    const patrolDir = toPatrol.clone().normalize();
+                    const targetQuat = new THREE.Quaternion().setFromUnitVectors(defaultZ, patrolDir);
+                    zapperGroup.quaternion.slerp(targetQuat, Math.min(1, dt * 4.5));
+                }
+                zapperGroup.position.lerp(patrolPos, Math.min(1, dt * 3.2));
+            }
+
+            if (!Number.isFinite(zapperGroup.position.x) || !Number.isFinite(zapperGroup.position.y) || !Number.isFinite(zapperGroup.position.z)) {
+                zapperGroup.position.copy(patrolPos);
+            }
+            zapperGroup.position.x = THREE.MathUtils.clamp(zapperGroup.position.x, -5.6, 5.6);
+            zapperGroup.position.y = THREE.MathUtils.clamp(zapperGroup.position.y, 0.85, 5.8);
+            zapperGroup.position.z = THREE.MathUtils.clamp(zapperGroup.position.z, -5.6, 5.6);
         }
 
         function updateSlapMechanic(dt, cfg) {
@@ -1341,7 +1651,6 @@
         }
 
         function checkHazardCollisions() {
-            // 天花板吊扇碰撞
             const fanDistXZ = Math.hypot(player.pos.x - ceilingFanGroup.position.x, player.pos.z - ceilingFanGroup.position.z);
             if (Math.abs(player.pos.y - ceilingFanGroup.position.y) < 0.25 && fanDistXZ < 2.2) {
                 audio.playSlap();
@@ -1349,7 +1658,6 @@
                 return;
             }
 
-            // 高壓電蚊拍碰撞
             const zapDist = player.pos.distanceTo(zapperGroup.position);
             if (zapDist < 0.62) {
                 audio.playZap();
@@ -1390,11 +1698,14 @@
             document.getElementById('blood-text').textContent = `${Math.floor(gameState.blood)}%`;
             document.getElementById('blood-bar').style.width = `${gameState.blood}%`;
 
-            const earPct = Math.min(100, (gameState.earBuzzTime / 5.0) * 100);
-            document.getElementById('ear-text').textContent = gameState.earBuzzTime >= 5.0
-                ? '✅ 完成 (5.0 秒)'
-                : `${gameState.earBuzzTime.toFixed(1)} / 5.0 秒`;
-            document.getElementById('ear-bar').style.width = `${earPct}%`;
+            const earDone = gameState.earBuzzTime >= EAR_MISSION_TARGET;
+            document.getElementById('ear-text').textContent = earDone
+                ? `✅ 完成`
+                : `${gameState.earBuzzTime.toFixed(1)}s / ${EAR_MISSION_TARGET.toFixed(1)}s`;
+            document.getElementById('ear-bar').style.width = `${Math.min(100, (gameState.earBuzzTime / EAR_MISSION_TARGET) * 100)}%`;
+            document.getElementById('ear-label').className = earDone
+                ? 'flex items-center gap-1.5 text-emerald-400'
+                : 'flex items-center gap-1.5 text-purple-300';
 
             document.getElementById('alert-text').textContent = `${Math.floor(gameState.alert)}%`;
             document.getElementById('alert-bar').style.width = `${gameState.alert}%`;
@@ -1402,51 +1713,95 @@
             document.getElementById('stamina-text').textContent = `${Math.floor(gameState.stamina)}%`;
             document.getElementById('stamina-bar').style.width = `${gameState.stamina}%`;
 
-            document.getElementById('timer-display').textContent = `經過時間: ${formatTime(gameState.elapsedTime)}`;
+            const timeLeft = Math.max(0, TIME_LIMIT_TARGET - gameState.elapsedTime);
+            const timeBonusEl = document.getElementById('time-bonus-display');
+            timeBonusEl.textContent = timeLeft > 0 ? `${timeLeft.toFixed(1)}s` : '0.0s';
+            timeBonusEl.className = timeLeft > 15
+                ? 'text-sm sm:text-base font-black text-emerald-400 font-mono leading-none'
+                : (timeLeft > 0 ? 'text-sm sm:text-base font-black text-amber-400 font-mono leading-none' : 'text-sm sm:text-base font-black text-slate-500 font-mono leading-none');
 
-            // 右上任務狀態文字更新
-            const bloodDone = gameState.blood >= 100;
-            const earDone = gameState.earBuzzTime >= 5.0;
-            document.getElementById('mission-status').textContent =
-                `🎯 任務：${bloodDone ? '✅' : '🩸'}吸滿100%血 + ${earDone ? '✅' : '👂'}耳邊5秒`;
+            document.getElementById('live-score-display').textContent = calculateScore(true).toLocaleString();
+            document.getElementById('timer-display').textContent = formatTime(gameState.elapsedTime);
 
-            // 危險紅框與警告提示
             const vignette = document.getElementById('danger-vignette');
             const promptBox = document.getElementById('center-prompt');
             const promptBadge = document.getElementById('prompt-badge');
             const promptTitle = document.getElementById('prompt-title');
             const promptSub = document.getElementById('prompt-sub');
+            const reticle = document.getElementById('center-reticle');
+            const reticleDot = document.getElementById('reticle-dot');
+
+            // 預設準心樣式
+            reticle.className = 'w-4 h-4 rounded-full border border-white/30 flex items-center justify-center transition-all duration-150';
+            reticleDot.className = 'w-1 h-1 rounded-full bg-white/70 transition-colors duration-150';
 
             if (gameState.slapState === 'warning' || gameState.slapState === 'slapping') {
                 vignette.style.opacity = '1';
                 promptBox.style.opacity = '1';
-                promptBadge.className = 'glass-panel px-6 py-3 rounded-2xl border-2 border-red-500 bg-red-950/80 animate-pulse-fast shadow-2xl';
-                promptTitle.textContent = '⚠️ 危險！巨掌即將拍下！';
-                promptTitle.className = 'text-xl font-black text-red-400';
-                promptSub.textContent = '快按方向鍵逃離目前位置！';
+                promptBadge.className = 'glass-panel px-5 py-2.5 rounded-full border-2 border-red-500 bg-red-950/85 animate-pulse-fast shadow-2xl flex items-center gap-3';
+                promptTitle.textContent = '⚠️ 巨掌即將拍下！';
+                promptTitle.className = 'text-sm sm:text-base font-black text-red-400 whitespace-nowrap';
+                promptSub.textContent = '快按方向鍵閃避！';
+                reticle.className = 'w-6 h-6 rounded-full border-2 border-red-500 flex items-center justify-center animate-ping';
+                reticleDot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+            } else if (gameState.zapperChasing) {
+                vignette.style.opacity = '0.85';
+                promptBox.style.opacity = '1';
+                promptBadge.className = 'glass-panel px-5 py-2.5 rounded-full border-2 border-red-500 bg-red-950/85 animate-pulse-fast shadow-2xl flex items-center gap-3';
+                promptTitle.textContent = '⚡ 電蚊拍鎖定追擊中！';
+                promptTitle.className = 'text-sm sm:text-base font-black text-red-300 whitespace-nowrap';
+                promptSub.textContent = gameState.zapperLostTimer > 0
+                    ? `保持遠離 ${(1.5 - gameState.zapperLostTimer).toFixed(1)}s 解除`
+                    : '快躲進衣櫃、桌底或飛離紅光！';
+                reticle.className = 'w-5 h-5 rounded-full border-2 border-red-400 flex items-center justify-center';
+                reticleDot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
             } else if (gameState.isLanded) {
                 vignette.style.opacity = gameState.alert > 70 ? '0.6' : '0';
                 promptBox.style.opacity = '1';
-                promptBadge.className = 'glass-panel px-6 py-3 rounded-2xl border-2 border-rose-400 shadow-2xl';
-                promptTitle.textContent = `🩸 已降落於【${gameState.landedZone.name}】`;
-                promptTitle.className = 'text-lg font-black text-rose-300';
-                promptSub.textContent = bloodDone && !earDone
-                    ? '血液已吸滿！快按 W 起飛去人類耳朵旁邊盤旋！'
-                    : '按住 [空白鍵 / 左鍵] 吸取鮮血！（警覺過高時按 W 起飛）';
-            } else if (gameState.isNearEar && !earDone) {
-                vignette.style.opacity = gameState.alert > 70 ? '0.6' : '0';
+                promptBadge.className = 'glass-panel px-5 py-2.5 rounded-full border border-rose-400 bg-rose-950/75 shadow-2xl flex items-center gap-3';
+                promptTitle.textContent = `🩸 ${gameState.landedZone.name} (${gameState.landedZone.scoreMult}x)`;
+                promptTitle.className = 'text-sm sm:text-base font-black text-rose-300 whitespace-nowrap';
+                promptSub.textContent = gameState.blood >= 100 && gameState.earBuzzTime < EAR_MISSION_TARGET
+                    ? '血已吸滿！按 W 起飛去耳邊完成 5 秒任務'
+                    : '按住 [空白鍵 / 左鍵] 吸血';
+                reticle.className = 'w-5 h-5 rounded-full border border-rose-400 flex items-center justify-center';
+                reticleDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+            } else if (gameState.isNearEar && gameState.earBuzzTime < EAR_MISSION_TARGET) {
+                vignette.style.opacity = gameState.alert > 70 ? '0.65' : '0.2';
                 promptBox.style.opacity = '1';
-                promptBadge.className = 'glass-panel px-6 py-3 rounded-2xl border-2 border-purple-400 shadow-2xl';
-                promptTitle.textContent = `👂 正在耳邊嗡嗡干擾：${gameState.earBuzzTime.toFixed(1)} / 5.0 秒`;
-                promptTitle.className = 'text-lg font-black text-purple-300';
-                promptSub.textContent = '保持盤旋並小心別被巴掌拍到！';
+                promptBadge.className = 'glass-panel px-5 py-2.5 rounded-full border border-purple-400 bg-purple-950/75 shadow-2xl flex items-center gap-3';
+                promptTitle.textContent = `👂 耳邊干擾中 (${gameState.earBuzzTime.toFixed(1)}s / ${EAR_MISSION_TARGET.toFixed(1)}s)`;
+                promptTitle.className = 'text-sm sm:text-base font-black text-purple-300 whitespace-nowrap';
+                promptSub.textContent = '警覺急速上升！隨時準備閃避';
+                reticle.className = 'w-5 h-5 rounded-full border border-purple-400 flex items-center justify-center';
+                reticleDot.className = 'w-1.5 h-1.5 rounded-full bg-purple-400';
             } else if (gameState.nearbyZone) {
                 vignette.style.opacity = '0';
                 promptBox.style.opacity = '1';
-                promptBadge.className = 'glass-panel px-6 py-3 rounded-2xl border-2 border-cyan-400 shadow-2xl';
-                promptTitle.textContent = `🎯 發現目標：${gameState.nearbyZone.name}`;
-                promptTitle.className = 'text-lg font-black text-cyan-300';
-                promptSub.textContent = '減速貼近發光圈即可自動降落！';
+                const isHighValue = gameState.nearbyZone.scoreMult > 1.0;
+                promptBadge.className = isHighValue
+                    ? 'glass-panel px-5 py-2.5 rounded-full border border-amber-400 bg-amber-950/70 shadow-2xl flex items-center gap-3'
+                    : 'glass-panel px-5 py-2.5 rounded-full border border-cyan-400 bg-cyan-950/70 shadow-2xl flex items-center gap-3';
+                promptTitle.textContent = `🎯 ${gameState.nearbyZone.name} (${gameState.nearbyZone.scoreMult}x)`;
+                promptTitle.className = isHighValue
+                    ? 'text-sm sm:text-base font-black text-amber-300 whitespace-nowrap'
+                    : 'text-sm sm:text-base font-black text-cyan-300 whitespace-nowrap';
+                promptSub.textContent = '減速貼近光圈即可降落';
+                reticle.className = isHighValue
+                    ? 'w-5 h-5 rounded-full border border-amber-400 flex items-center justify-center'
+                    : 'w-5 h-5 rounded-full border border-cyan-400 flex items-center justify-center';
+                reticleDot.className = isHighValue
+                    ? 'w-1.5 h-1.5 rounded-full bg-amber-400'
+                    : 'w-1.5 h-1.5 rounded-full bg-cyan-400';
+            } else if (gameState.isHidden) {
+                vignette.style.opacity = '0';
+                promptBox.style.opacity = '1';
+                promptBadge.className = 'glass-panel px-5 py-2.5 rounded-full border border-emerald-400/80 bg-emerald-950/70 shadow-2xl flex items-center gap-3';
+                promptTitle.textContent = `🛡️ 隱蔽中：${gameState.hiddenSpotName}`;
+                promptTitle.className = 'text-sm sm:text-base font-black text-emerald-300 whitespace-nowrap';
+                promptSub.textContent = '電蚊拍光錐無法偵測';
+                reticle.className = 'w-5 h-5 rounded-full border border-emerald-400/80 flex items-center justify-center';
+                reticleDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
             } else {
                 vignette.style.opacity = gameState.alert > 75 ? '0.45' : '0';
                 promptBox.style.opacity = '0';
@@ -1470,7 +1825,6 @@
             const dt = Math.min(clock.getDelta(), 0.05);
 
             if (gameState.status === 'menu') {
-                // 選單背景自動環繞展示臥室
                 const t = clock.getElapsedTime() * 0.3;
                 camera.position.set(Math.sin(t) * 5.2, 3.2, Math.cos(t) * 5.2);
                 camera.lookAt(0, 1.3, -2.5);
@@ -1488,7 +1842,6 @@
          * ==========================================
          */
         function bindEvents() {
-            // 鍵盤事件
             window.addEventListener('keydown', e => {
                 keys[e.code] = true;
                 if (e.code === 'KeyV' && gameState.status === 'playing') {
@@ -1499,56 +1852,64 @@
                 keys[e.code] = false;
             });
 
-            // 滑鼠移動自動跟隨視角（無需按住左鍵即可自由轉向與俯仰）
             window.addEventListener('mousemove', e => {
                 if (gameState.status !== 'playing') return;
 
-                if (document.pointerLockElement) {
-                    player.yaw -= e.movementX * 0.0035;
-                    player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0035, -0.75, 0.75);
+                if (document.pointerLockElement === renderer.domElement) {
+                    const maxStep = 80;
+                    const moveX = THREE.MathUtils.clamp(e.movementX || 0, -maxStep, maxStep);
+                    const moveY = THREE.MathUtils.clamp(e.movementY || 0, -maxStep, maxStep);
+                    player.yaw -= moveX * 0.0028;
+                    player.pitch = THREE.MathUtils.clamp(player.pitch - moveY * 0.0025, -0.75, 0.75);
                 } else {
-                    if (mouseState.lastX !== null) {
-                        const dx = e.clientX - mouseState.lastX;
-                        player.yaw -= dx * 0.0045;
-                        player.roll = THREE.MathUtils.clamp(-dx * 0.025, -0.5, 0.5);
+                    if (mouseState.lastX !== null && mouseState.lastY !== null) {
+                        const dx = THREE.MathUtils.clamp(e.clientX - mouseState.lastX, -60, 60);
+                        const dy = THREE.MathUtils.clamp(e.clientY - mouseState.lastY, -60, 60);
+                        player.yaw -= dx * 0.0035;
+                        player.pitch = THREE.MathUtils.clamp(player.pitch - dy * 0.003, -0.75, 0.75);
                     }
                     mouseState.lastX = e.clientX;
-                    mouseState.normX = (e.clientX / window.innerWidth) * 2 - 1;
-                    mouseState.normY = (e.clientY / window.innerHeight) * 2 - 1;
-                    player.pitch = THREE.MathUtils.clamp(-mouseState.normY * 0.7, -0.75, 0.75);
+                    mouseState.lastY = e.clientY;
                 }
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                mouseState.lastX = null;
+                mouseState.lastY = null;
             });
 
             window.addEventListener('mouseleave', () => {
                 mouseState.lastX = null;
-                mouseState.normX = 0;
+                mouseState.lastY = null;
             });
 
             window.addEventListener('mousedown', e => {
-                if (e.button === 0) keys['MouseLeft'] = true;
+                if (e.button === 0) {
+                    keys['MouseLeft'] = true;
+                    if (gameState.status === 'playing' && !e.target.closest('button')) {
+                        requestPointerLockSafe();
+                    }
+                }
             });
             window.addEventListener('mouseup', e => {
                 if (e.button === 0) keys['MouseLeft'] = false;
             });
 
-            // 難度按鈕
             document.querySelectorAll('.diff-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     document.querySelectorAll('.diff-btn').forEach(b => {
-                        b.classList.remove('border-2', 'border-cyan-400', 'bg-cyan-950/50', 'shadow-lg');
-                        b.classList.add('border', 'border-slate-700', 'bg-slate-800/60');
+                        b.classList.remove('border-2', 'border-cyan-400', 'bg-cyan-950/60', 'shadow-lg', 'shadow-cyan-950/50');
+                        b.classList.add('border', 'border-white/10', 'bg-slate-900/70');
                     });
-                    btn.classList.remove('border', 'border-slate-700', 'bg-slate-800/60');
-                    btn.classList.add('border-2', 'border-cyan-400', 'bg-cyan-950/50', 'shadow-lg');
+                    btn.classList.remove('border', 'border-white/10', 'bg-slate-900/70');
+                    btn.classList.add('border-2', 'border-cyan-400', 'bg-cyan-950/60', 'shadow-lg', 'shadow-cyan-950/50');
                     gameState.difficulty = btn.dataset.diff;
                 });
             });
 
-            // 開始與重新開始按鈕
             document.getElementById('btn-start').addEventListener('click', resetGame);
             document.getElementById('btn-restart').addEventListener('click', resetGame);
 
-            // 視角切換與靜音
             document.getElementById('btn-camera').addEventListener('click', toggleCameraMode);
             document.getElementById('btn-mute').addEventListener('click', () => {
                 audio.muted = !audio.muted;
@@ -1562,7 +1923,6 @@
                 }
             });
 
-            // 手機版虛擬搖桿綁定
             const joyZone = document.getElementById('joystick-zone');
             const joyKnob = document.getElementById('joystick-knob');
             let joyTouchId = null;
@@ -1609,7 +1969,6 @@
                 touchInput.moveY = dy / maxDist;
             }
 
-            // 手機動作按鈕
             const bindTouchBtn = (id, prop) => {
                 const el = document.getElementById(id);
                 el.addEventListener('touchstart', e => { e.preventDefault(); touchInput[prop] = true; });
@@ -1627,7 +1986,6 @@
             mosquitoGroup.visible = gameState.cameraMode === 'third';
         }
 
-        // 啟動初始化
         window.onload = function () {
             initThree();
             bindEvents();
